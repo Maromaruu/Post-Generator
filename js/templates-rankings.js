@@ -34,7 +34,8 @@
       K.text(ctx, r.score, RIGHT - 2, y + 22, { size: 56, lh: 1, ls: -1.12, color: s.strong, align: 'right', maxW: 150, fit: true, min: 28, label: `Number ${i + 1}` });
       K.fillRR(ctx, X + 754, y + 90, 150, 8, 2, s.strong, 0.12);
       const bw = 150 * K.pct(r.score);
-      if (bw > 0) K.fillRR(ctx, X + 754, y + 90, bw, 8, 2, s.strong, i === 0 ? 1 : 0.5);
+      // light design: every bar is blue; dark design: white, the leader solid
+      if (bw > 0) K.fillRR(ctx, X + 754, y + 90, bw, 8, 2, theme === 'light' ? C.aiSoc : s.strong, theme === 'light' || i === 0 ? 1 : 0.5);
     });
     K.text(ctx, d.footer, X, 1238, { size: 20, lh: 52, color: s.footer, maxW: CW, fit: true, min: 14, label: 'The footer' });
     if (rows.length < 5) K.warn(`This template has 5 rows; only ${rows.length} filled.`);
@@ -81,7 +82,7 @@
     ctx.fillStyle = C.darkBg;
     ctx.fillRect(0, 0, K.W, K.H_PORTRAIT);
     // heading panel, 760 high, with a dashed bottom border inside it
-    ctx.fillStyle = C.lightBg;
+    ctx.fillStyle = C.cardAlt; // the heading panel is the card tone, not the page tone
     ctx.fillRect(0, 0, K.W, 760);
     K.dashedRule(ctx, 0, 758, K.W, C.lineDark);
     K.brand(ctx, K.THEME.light, 88, 88);

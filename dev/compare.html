@@ -34,7 +34,20 @@ const get=s=>{const r=load(s);return r.ok?r.i:null};
   const px=(data,x,y)=>{const i=(y*Wd+x)*4;return [data[i],data[i+1],data[i+2]]};
   // RESULT.mean: mean per-channel difference (about 3-4 is grain only; higher means something is off)
   window.RESULT={key,mean:+(sum/(da.length/4)).toFixed(2),warn:w};
+  // colourMap(n): for the n most common flat colours in our render, the typical colour Figma has at
+  // the same pixels. Shows which colours changed in a design (grain is averaged out).
+  window.colourMap=(n=10)=>{const hex=(r,g,b)=>'#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');const groups=new Map();
+    for(let i=0;i<db.length;i+=16){const k=(db[i]>>2)<<12|(db[i+1]>>2)<<6|(db[i+2]>>2);let g=groups.get(k);if(!g){g={n:0,m:[0,0,0],r:[[],[],[]]};groups.set(k,g)}g.n++;for(let c=0;c<3;c++){g.m[c]+=db[i+c];if(g.r[c].length<4000)g.r[c].push(da[i+c])}}
+    const med=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]};
+    return [...groups.values()].sort((a,b)=>b.n-a.n).slice(0,n).map(g=>({share:+(g.n*400/(Wd*Hd)).toFixed(1)+'%',ours:hex(g.m[0]/g.n,g.m[1]/g.n,g.m[2]/g.n),figma:hex(med(g.r[0]),med(g.r[1]),med(g.r[2]))}))};
   window.px=(x,y)=>({ref:px(da,x,y),mine:px(db,x,y)});
+  // hotSpots(cell, min): cells where the two renders differ clearly (grain aside), merged into rows:
+  // "y: x0-x1 ours>figma". Use it to find elements whose colour is off.
+  window.hotSpots=(cell=12,min=14)=>{const hex=v=>'#'+v.map(c=>Math.round(c).toString(16).padStart(2,'0')).join('');const rows=[];
+    for(let y=0;y<Hd;y+=cell){let run=null;for(let x=0;x<Wd;x+=cell){let s=0,n=0,a=[0,0,0],b=[0,0,0];for(let yy=y;yy<Math.min(Hd,y+cell);yy+=2)for(let xx=x;xx<Math.min(Wd,x+cell);xx+=2){const i=(yy*Wd+xx)*4;s+=(Math.abs(da[i]-db[i])+Math.abs(da[i+1]-db[i+1])+Math.abs(da[i+2]-db[i+2]))/3;n++;for(let c=0;c<3;c++){a[c]+=db[i+c];b[c]+=da[i+c]}}
+      if(s/n>=min){if(!run){run={x0:x,x1:x+cell,a:[0,0,0],b:[0,0,0],n:0};}run.x1=x+cell;for(let c=0;c<3;c++){run.a[c]+=a[c];run.b[c]+=b[c]}run.n+=n}else if(run){rows.push(y+': '+run.x0+'-'+run.x1+' '+hex(run.a.map(v=>v/run.n))+'>'+hex(run.b.map(v=>v/run.n)));run=null}}
+      if(run)rows.push(y+': '+run.x0+'-'+run.x1+' '+hex(run.a.map(v=>v/run.n))+'>'+hex(run.b.map(v=>v/run.n)))}
+    return rows};
   // bounds(x0,y0,x1,y1,thr): ink bounding box [l,t,r,b] inside a region, for the reference and for our render
   window.bounds=(x0,y0,x1,y1,thr=60)=>{const f=(data)=>{const bg=px(data,x0,y0);let l=1e9,t=1e9,r=-1,bt=-1;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const p=px(data,x,y);if(Math.abs(p[0]-bg[0])+Math.abs(p[1]-bg[1])+Math.abs(p[2]-bg[2])>thr){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>bt)bt=y}}return [l,t,r,bt]};return {ref:f(da),mine:f(db)}};
   o.textContent=JSON.stringify(window.RESULT);
