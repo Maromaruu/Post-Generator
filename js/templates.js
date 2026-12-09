@@ -5,8 +5,11 @@
   const W = 1080, H = 1080, H_PORTRAIT = 1350;
   const C = {
     darkBg: '#212225', strong: '#f5f5f7', onDark: '#c5c6d1', cardDark: '#25262b', lineDark: '#343543',
-    lightBg: '#c5c6d1', heading: '#16191a', primary: '#212225', lineLight: '#babbc9',
-    cardAlt: '#e2e3eb', card: '#d1d2de',
+    // light surfaces (updated palette): page, the two card tones, and the tones the top-4 grid
+    // and the single post use; cardOnDark is the light card that sits on a dark frame
+    lightBg: '#f5f5f9', heading: '#16191a', primary: '#212225', lineLight: '#babbc9',
+    cardAlt: '#e2e3eb', card: '#eeeef1', tile: '#e8e8ee', singleBg: '#eeeef1', cardOnDark: '#d1d2de',
+    neutralLight: '#e8e8ee', // the neutral chip on light designs (dark designs keep `neutral`)
     neutral: '#e3dfe6', aiSoc: '#8da4ef', europe: '#d5ae39', securing: '#5bb98b', euBadge: '#0e39a8'
   };
   const THEME = {
@@ -317,7 +320,7 @@
       text(ctx, r.score, RIGHT, y + 14, { size: 48, lh: 1, ls: -0.96, color: C.heading, align: 'right', maxW: 130, fit: true, min: 28 });
       fillRR(ctx, X + 790, y + 74, 130, 8, 2, C.heading, 0.12);
       const bw = 130 * pct(r.score);
-      if (bw > 0) fillRR(ctx, X + 790, y + 74, bw, 8, 2, C.heading, 0.6);
+      if (bw > 0) fillRR(ctx, X + 790, y + 74, bw, 8, 2, C.aiSoc);
     });
     if (rows.length < 5) warn.push(`This template has 5 rows; only ${rows.length} filled.`);
   }
@@ -361,7 +364,7 @@
     fillRR(ctx, cx, cy, 920, 322, 8, C.darkBg);
     logoTile(ctx, cx + 32, cy + 32, 88, f);
     text(ctx, f.name, cx + 140, cy + 40, { size: 34, lh: 28.8, ls: -0.34, color: C.strong, maxW: 748, fit: true, min: 20, label: 'The featured company name' });
-    if (f.chip) chip(ctx, cx + 140, cy + 90, f.chip, C.neutral, 16);
+    if (f.chip) chip(ctx, cx + 140, cy + 90, f.chip, C.neutralLight, 16);
     const big = text(ctx, f.rank, cx + 28, cy + 140, { size: 150, weight: 500, lh: 1, ls: -6, color: C.strong, maxW: 420, fit: true, min: 70, label: 'The featured rank' });
     const tx = Math.max(330, 28 + big.w + 30);
     const tw = 920 - 28 - tx;
@@ -375,7 +378,7 @@
       text(ctx, r.name, X + 100, y + 16, { size: 22, lh: 28, color: C.heading, alpha: a, maxW: 284, fit: true, min: 14, label: `Company name ${i + 1}` });
       fillRR(ctx, X + 400, y + 26, 420, 10, 2, C.heading, 0.1);
       const bw = 420 * pct(r.score);
-      if (bw > 0) fillRR(ctx, X + 400, y + 26, bw, 10, 2, r.highlight ? C.aiSoc : C.heading, r.highlight ? 1 : 0.35);
+      if (bw > 0) fillRR(ctx, X + 400, y + 26, bw, 10, 2, C.aiSoc); // every bar is blue; the highlight is in the text
       text(ctx, r.score, RIGHT, y + 16, { size: 22, lh: 28, color: C.heading, alpha: a, align: 'right', maxW: 80, fit: true, min: 14 });
     });
     if (rows.length < 5) warn.push(`This template has 5 rows; only ${rows.length} filled.`);
@@ -407,7 +410,7 @@
     if (hx - 12 > RIGHT) warn.push('The highlight chips are wider than the layout.');
     d.stages.slice(0, 4).forEach((s, i) => {
       const b = STAGE_BOX[i], last = i === 3, pad = 20; // 18 + the 2px border on the dashed cards
-      if (last) fillRR(ctx, b.x, b.y, 218, b.h, 8, C.card);
+      if (last) fillRR(ctx, b.x, b.y, 218, b.h, 8, C.cardOnDark);
       else darkCard(ctx, b.x, b.y, 218, b.h);
       text(ctx, s.label, b.x + pad, b.y + pad + 24, { size: 28, lh: 28.8, ls: -0.28, color: last ? C.heading : C.strong, maxW: 218 - pad * 2, fit: true, min: 17, label: `Stage ${i + 1}` });
       const list = s.vendors.filter((v) => v.name || v.logo);
@@ -428,7 +431,7 @@
     cards.forEach((c, i) => {
       const x = X, y = 343 + i * 300;
       softCard(ctx, x, y, 920, 280, i === 0 ? C.cardAlt : C.card);
-      if (c.chip) chip(ctx, x + 28, y + 28, c.chip, C.neutral, 16);
+      if (c.chip) chip(ctx, x + 28, y + 28, c.chip, C.neutralLight, 16);
       text(ctx, c.title, x + 28, y + 82, { size: 30, lh: 1.15, ls: -0.3, color: C.heading, maxW: 864, maxLines: 3, fit: true, min: 22, label: `Report title ${i + 1}` });
       text(ctx, c.label, x + 28, y + 190, { size: 16, lh: 20, color: t.text, alpha: 0.7, maxW: 864, fit: true });
       let vx = x + 28;
@@ -512,7 +515,7 @@
   }
   function renderTop1(ctx, d) {
     const t = THEME.light;
-    ctx.fillStyle = t.bg;
+    ctx.fillStyle = C.singleBg;
     ctx.fillRect(0, 0, W, H);
     [[-420, 180, 1500, 900], [300, -520, 1300, 1300], [-200, 620, 1700, 700]].forEach((b, i) => {
       const image = getImg(TOP1.hair[i]);
@@ -576,7 +579,7 @@
       const x = 388 + i * 36, h = 110 * pct(v);
       fillRR(ctx, x, 110, 20, 110, 2, '#050809', 0.1);
       const on = i === (parseInt(d.rank, 10) || 1) - 1; // the featured company's own bar is solid
-      if (h > 0) fillRR(ctx, x, 110 + 110 - h, 20, h, 2, on ? C.darkBg : '#050809', on ? 1 : 0.35);
+      if (h > 0) fillRR(ctx, x, 110 + 110 - h, 20, h, 2, '#050809', on ? 1 : 0.35);
     });
     text(ctx, d.chartLabel, 388, 230, { size: 14, color: '#050809', alpha: 0.7, maxW: 200, fit: true, min: 10 });
     ctx.restore();
@@ -601,7 +604,7 @@
     const tiles = d.tiles.slice(0, 4);
     for (let i = 0; i < 4; i++) {
       const x = gx + (i % 2) * 452, y = gy + Math.floor(i / 2) * 401;
-      ctx.fillStyle = i === 0 || i === 3 ? C.cardAlt : C.card;
+      ctx.fillStyle = i === 0 || i === 3 ? C.tile : C.card;
       ctx.fillRect(x, y, 452, 401);
     }
     ctx.strokeStyle = C.lineLight; ctx.lineWidth = 2; ctx.setLineDash(DASH);

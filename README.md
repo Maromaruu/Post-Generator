@@ -124,12 +124,14 @@ in the aisocnews.com page. Renaming a company swaps in its known logo unless you
   `y = 70`, footer text at `y = 976`. Top mover and Top 4 use an 88px margin and a 904px column.
 - Top mover: pink card (gradient `#de63a8` → `#d84898`), 620 × 420, rotated 7°, over a `#212225` depth
   block; the rocket and the three hairlines are the Figma SVGs, placed at their Figma positions.
-- Two themes: dark `#212225` (text `#f5f5f7` / `#c5c6d1`) and light `#c5c6d1` (text `#16191a` / `#212225`).
+- Two themes: dark `#212225` (text `#f5f5f7` / `#c5c6d1`) and light `#f5f5f9` (text `#16191a` / `#212225`).
+  The single post sits on `#eeeef1`; the #1 finding's heading panel is `#e2e3eb`.
 - Font Geist: titles Medium with `-0.02em` tracking, everything else Regular. Secondary text is 70% opacity.
-- Dark cards `#25262b` with a 2px dashed `#343543` border, radius 8. Light cards `#e2e3eb` / `#d1d2de`,
+- Dark cards `#25262b` with a 2px dashed `#343543` border, radius 8. Light cards `#e2e3eb` / `#eeeef1`,
   radius 8, shadow `0 12 32 -8 rgba(33,34,37,0.06)`.
 - Logo tile `#e2e3eb`, radius 6, logo fitted inside 75% of the tile, never stretched.
-- Chips: radius 6, padding 6 × 12. Colours `#e3dfe6`, `#8da4ef`, `#d5ae39`, `#5bb98b`.
+- Chips: radius 6, padding 6 × 12. Colours `#8da4ef`, `#d5ae39`, `#5bb98b`; neutral `#e8e8ee` on light designs,
+  `#e3dfe6` on dark ones. Momentum bars on light designs are `#8da4ef`.
 - The `cyber futurists` wordmark and EU badge are the Figma SVGs, never redrawn.
 - Film grain is generated to match the Figma noise effect (measured from the Figma renders, not exported).
 

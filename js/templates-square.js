@@ -125,7 +125,7 @@
     K.text(ctx, d.name, X + 116, 194, { size: 30, lh: 28.8, ls: -0.3, color: C.heading, maxW: 804, fit: true, min: 18, label: 'The company name' });
     K.text(ctx, d.source, X + 116, 233.8, { size: 18, lh: 20, color: t.text, alpha: 0.7, maxW: 804, fit: true, min: 13, label: 'The source line' });
     K.text(ctx, d.quote, X, 328, { size: 70, weight: 500, lh: 1.06, ls: -1.4, color: C.heading, maxW: CW, maxLines: 5, fit: true, min: 36, label: 'The quote' });
-    if (d.chip) chip(ctx, X, 722, d.chip, C.neutral, CW);
+    if (d.chip) chip(ctx, X, 722, d.chip, C.neutralLight, CW);
     K.text(ctx, d.note, X, 782, { size: 24, lh: 28, color: t.text, alpha: 0.7, maxW: CW, maxLines: 3, fit: true, min: 18, label: 'The note' });
   }
 

@@ -123,15 +123,50 @@
     return out;
   }
   // Every vendor's dot inside one arc drawing: its place, its rank on the map and its name.
+  function dotInfo(g) {
+    if (g.hasAttribute('data-tip')) {
+      const m = (g.getAttribute('data-tip') || '').match(/<strong>(.*?)<\/strong>(?:\s*·\s*([^<]+))?/);
+      return m ? { name: cleanName(m[1]), category: (m[2] || '').trim() } : null;
+    }
+    const title = g.getAttribute('data-tip-title') || '';
+    if (!title) return null;
+    const parts = title.split(/\s*·\s*/);
+    return { name: cleanName(parts[0]), category: (parts[1] || '').trim() };
+  }
+  function dotFlags(g) {
+    const out = { innovating: false, hiring: false, funded: false };
+    const attr = g.getAttribute('data-m') || g.getAttribute('data-flags') || '';
+    if (attr) {
+      const tokens = attr.split(/\s+/);
+      ['innovating', 'hiring', 'funded'].forEach((k) => { if (tokens.includes(k)) out[k] = true; });
+      return out;
+    }
+    const lines = g.getAttribute('data-tip-lines') || '';
+    if (/\binnovating\b/i.test(lines)) out.innovating = true;
+    if (/\bhiring\b/i.test(lines)) out.hiring = true;
+    if (/\b(raised|funded)\b/i.test(lines)) out.funded = true;
+    return out;
+  }
+  function readMapFlags(root) {
+    const flags = { innovating: 0, hiring: 0, funded: 0, total: 0 };
+    root.querySelectorAll('[data-m][data-tip], [data-map-point]').forEach((g) => {
+      if (!dotInfo(g)) return;
+      flags.total++;
+      const f = dotFlags(g);
+      ['innovating', 'hiring', 'funded'].forEach((k) => { if (f[k]) flags[k]++; });
+    });
+    return flags;
+  }
   function arcDots(root) {
-    const base = (root.innerHTML.match(/<path d="M\s*([\d.]+)\s+([\d.]+)\s+A\s*([\d.]+)[^"]*Z"/) || []).slice(1).map(Number);
+    const html = root && root.innerHTML ? root.innerHTML : '';
+    const base = (html.match(/<path d="M\s*([\d.]+)\s+([\d.]+)\s+A\s*([\d.]+)[^"]*Z"/) || []).slice(1).map(Number);
     const arc = base.length === 3 ? { cx: base[0] + base[2], cy: base[1], r: base[2] } : { cx: 450, cy: 460, r: 400 };
     const dots = [];
-    root.querySelectorAll('[data-tip]').forEach((g) => {
-      const core = g.querySelector('circle.mm-core') || g.querySelector('circle:last-of-type');
-      const m = (g.getAttribute('data-tip') || '').match(/<strong>(.*?)<\/strong>/);
-      if (!core || !m) return;
-      dots.push({ name: cleanName(m[1]), rank: +g.getAttribute('data-rank') || 0, tail: g.hasAttribute('data-tail'), x: +core.getAttribute('cx'), y: +core.getAttribute('cy') });
+    root.querySelectorAll('[data-tip], [data-map-point]').forEach((g) => {
+      const core = g.querySelector('circle.mm-core') || Array.from(g.children).filter((c) => c.tagName && c.tagName.toLowerCase() === 'circle').pop();
+      const info = dotInfo(g);
+      if (!core || !info || !info.name) return;
+      dots.push({ name: info.name, rank: +g.getAttribute('data-rank') || 0, tail: g.hasAttribute('data-tail'), x: +core.getAttribute('cx'), y: +core.getAttribute('cy') });
     });
     return { arc, dots };
   }
@@ -140,26 +175,23 @@
   function readArcMap(html) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const svg = Array.from(doc.querySelectorAll('svg[aria-label]')).find((s) => /position and balance/i.test(s.getAttribute('aria-label')));
-    return svg ? arcDots(svg) : { arc: null, dots: [] };
+    if (!svg) return { arc: null, dots: [], flags: { innovating: 0, hiring: 0, funded: 0, total: 0 } };
+    const drawn = arcDots(svg);
+    return { arc: drawn.arc, dots: drawn.dots, flags: readMapFlags(svg) };
   }
   function readMap(doc) {
-    const panel = doc.querySelector('[data-switch-panel="map:0"]') || doc;
-    const flags = { innovating: 0, hiring: 0, funded: 0, total: 0 };
-    panel.querySelectorAll('[data-m][data-tip]').forEach((g) => {
-      flags.total++;
-      const m = g.getAttribute('data-m') || '';
-      ['innovating', 'hiring', 'funded'].forEach((k) => { if (m.split(/\s+/).includes(k)) flags[k]++; });
-    });
+    const panel = doc.querySelector('[data-switch-panel="map:0"]') || doc.body;
+    const flags = readMapFlags(panel);
     // read it from its own paragraph: in the flattened panel text the count runs into the legend numbers
     const para = Array.from(panel.querySelectorAll('p')).map(txt).find((t) => /^\d+ of \d+ vendors mapped/.test(t)) || '';
     const mapped = para.match(/^(\d+) of (\d+) vendors mapped/);
-    // each dot's tooltip starts "<strong>Vendor</strong> · Category"
+    // each dot's tooltip starts "<strong>Vendor</strong> · Category" or data-tip-title="Vendor · Category"
     const categories = {};
-    doc.querySelectorAll('[data-tip]').forEach((g) => {
-      const m = (g.getAttribute('data-tip') || '').match(/<strong>(.*?)<\/strong>\s*·\s*([^<]+)/);
-      if (m) categories[slug(cleanName(m[1]))] = m[2].trim();
+    doc.querySelectorAll('[data-tip], [data-tip-title]').forEach((g) => {
+      const info = dotInfo(g);
+      if (info && info.name && info.category) categories[slug(info.name)] = info.category;
     });
-    // On this dashboard view the vendors outside the top 40 are hidden ("tail") and their
+    // On this view the vendors outside the top 40 are hidden ("tail") and their
     // positions are placeholders, so only the others are usable here. readArcMap() has them all.
     const drawn = arcDots(panel);
     return { flags, mapped: mapped ? [mapped[1], mapped[2]] : null, categories, arc: drawn.arc, dots: drawn.dots.filter((p) => !p.tail) };
@@ -189,7 +221,7 @@
   }
   // Our own analysis pieces
   function readAnalysis(doc) {
-    const section = sectionOf(doc, 'analysis-title');
+    const section = sectionOf(doc, 'analysis-title') || doc.getElementById('analysis');
     const out = [];
     if (!section) return out;
     section.querySelectorAll('article').forEach((article) => {
@@ -244,18 +276,26 @@
     return out;
   }
 
-  // What a piece of HTML is: the dashboard, its European view, the report view, or something else.
+  // What a piece of HTML is: the front-page dashboard, movers, its European view, analysis, report, or something else.
   // Used to check a fetched page really is the site, and to sort saved pages loaded by hand.
   function describePage(html) {
-    if (!/AI in the SOC/.test(html) || !/data-tip=|data-switch-panel=|Top \d+ Movers/.test(html)) return { kind: 'unknown', days: 0 };
+    if (!/AI in the SOC/.test(html)) return { kind: 'unknown', days: 0 };
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const current = (label) => txt(doc.querySelector(`nav[aria-label="${label}"] a[aria-current="page"]`));
     const days = +(current('Reporting period').match(/\d+/) || [0])[0];
-    if (!doc.querySelector('[data-switch-panel="movers:0"]')) {
-      const full = Array.from(doc.querySelectorAll('svg[aria-label]')).some((s) => /position and balance/i.test(s.getAttribute('aria-label')));
-      return { kind: full ? 'report' : 'unknown', days };
+    if (doc.querySelector('[data-switch-panel="movers:0"]')) {
+      if (/europe/i.test(current('Vendors shown'))) return { kind: 'europe', days };
+      if (doc.getElementById('cases-title') || doc.getElementById('launches-title')) return { kind: 'dashboard', days };
+      return { kind: 'movers', days };
     }
-    return { kind: /europe/i.test(current('Vendors shown')) ? 'europe' : 'dashboard', days };
+    if (Array.from(doc.querySelectorAll('svg[aria-label]')).some((s) => /position and balance/i.test(s.getAttribute('aria-label')))) {
+      return { kind: 'report', days };
+    }
+    if (doc.getElementById('analysis') && !doc.getElementById('cases-title')) return { kind: 'analysis', days };
+    if (doc.getElementById('cases-title') || doc.getElementById('launches-title') || doc.getElementById('hiring-title')) {
+      return { kind: 'dashboard', days };
+    }
+    return { kind: 'unknown', days: 0 };
   }
 
   function readPage(html) {
@@ -265,7 +305,7 @@
       const a = doc.querySelector(`a[href*="section=${key}"]`);
       return a ? num((txt(a).match(/All\s+([\d,]+)/) || [])[1]) : '';
     };
-    const tracked = Array.from(body.matchAll(/ of (\d+) vendors (?:mapped|had a development)/g)).map((m) => +m[1]);
+    const tracked = Array.from(body.matchAll(/ of (\d+) vendors (?:mapped|had a development|have public job listings)/g)).map((m) => +m[1]);
     return {
       generated: parseDate((body.match(/Generated\s+(\d{1,2}\s+[A-Za-z]+\s+\d{4})/) || [])[1]),
       generatedTime: (body.match(/Generated\s+\d{1,2}\s+[A-Za-z]+\s+\d{4},?\s+(\d{1,2}:\d{2}\s*(?:UTC|GMT)?)/) || [])[1] || '',
@@ -292,7 +332,20 @@
     };
   }
 
-  // ---------- filling the templates ----------
+  // Merge the front-page dashboard with the separate movers and analysis pages when the site splits them.
+  function mergePages(base, movers, analysisPage) {
+    if (!base) return movers || analysisPage;
+    const out = Object.assign({}, base);
+    if (movers) {
+      if (!out.startups.rows.length) out.startups = movers.startups;
+      if (!out.all.rows.length) out.all = movers.all;
+      if (!out.map.dots.length && movers.map.dots.length) out.map = movers.map;
+      if (movers.vendors && (!out.vendors || +movers.vendors > +out.vendors)) out.vendors = movers.vendors;
+      if (!out.generated && movers.generated) { out.generated = movers.generated; out.generatedTime = movers.generatedTime; }
+    }
+    if (analysisPage && !out.analysis.length) out.analysis = analysisPage.analysis;
+    return out;
+  }
   function makeLogoResolver(pages) {
     const site = {};
     // every logo the page embeds: both rankings, developments, hiring and most discussed
@@ -428,8 +481,10 @@
       found.covered = true;
     } else if (posts.covered) miss('Most covered');
 
-    // our analysis: the newest long-form piece; market brief: the newest note
-    const piece = base.analysis.find((a) => !/note/i.test(a.kind)), note = base.analysis.find((a) => /note/i.test(a.kind));
+    // our analysis: the newest long-form piece; market brief: the newest note (preferring Market Brief when present)
+    const piece = base.analysis.find((a) => !/note/i.test(a.kind));
+    const note = base.analysis.find((a) => /note/i.test(a.kind) && /market brief/i.test(a.title))
+      || base.analysis.find((a) => /note/i.test(a.kind));
     if (posts.analysis && piece) {
       const d = posts.analysis, ss = sentences(piece.summary).map((x) => x.trim());
       const money = /\$?\s?(\d[\d.,]*)\s*(million|billion|bn|m|b)\b(\s+dollars?)?/i;
@@ -475,7 +530,10 @@
 
     // maturity arc: every start-up's dot from the site's own map, the ten best-ranked numbered
     const whole = fullMap && fullMap.dots.length ? fullMap : null;
-    const mapDots = ((whole || base.map).dots || []).filter((p) => isFinite(p.x) && isFinite(p.y));
+    const rankBySlug = {};
+    base.startups.rows.forEach((r) => { rankBySlug[slug(r.name)] = +r.rank || 0; });
+    const mapDots = ((whole || base.map).dots || []).filter((p) => isFinite(p.x) && isFinite(p.y))
+      .map((p) => (p.rank ? p : Object.assign({}, p, { rank: rankBySlug[slug(p.name)] || 0 })));
     if (posts.arc && mapDots.length) {
       const d = posts.arc, from = (whole || base.map).arc, to = (window.PostTemplates.TEMPLATES.find((t) => t.key === 'arc') || {}).arc || { cx: 540, cy: 812, r: 452 };
       const k = to.r / from.r, at = (p) => [to.cx + (p.x - from.cx) * k, to.cy + (p.y - from.cy) * k];
@@ -576,7 +634,7 @@
       const d = posts.maturity;
       if (gen) d.context = `Market Maturity Map · ${range(gen, null, true)}`;
       if (base.map.mapped) d.subtitle = `${base.map.mapped[0]} of ${base.map.mapped[1]} vendors mapped.`;
-      const fl = base.map.flags;
+      const fl = (fullMap && fullMap.flags && fullMap.flags.total) ? fullMap.flags : base.map.flags;
       if (fl.total) {
         d.highlights[0].value = String(fl.innovating);
         d.highlights[1].value = String(fl.hiring);
@@ -648,9 +706,10 @@
     if (section === 'research') return 'radar';
     const bySection = { moves: 'moves', launches: 'launches', cases: 'casestudy', analysis: 'analysis', hiring: 'hiring', wider: 'numbers' };
     if (bySection[section]) return bySection[section];
-    if (/mm-/.test(url.hash)) return 'maturity';
+    if (url.hash && /mm-|market-map/.test(url.hash)) return 'maturity';
+    if (p.get('page') === 'movers') return 'top1';
     return 'top1';
   }
 
-  window.PostExtract = { fullDate, readArcMap, describePage, readPage, build, pick, fillTopList, fillSingle, singleFooter, makeLogoResolver, SAMPLE_TOP5 };
+  window.PostExtract = { fullDate, readArcMap, describePage, readPage, mergePages, build, pick, fillTopList, fillSingle, singleFooter, makeLogoResolver, SAMPLE_TOP5 };
 })();
