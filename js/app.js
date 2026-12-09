@@ -438,9 +438,12 @@
   }
   const UNREACHABLE = 'This copy of the tool cannot reach aisocnews.com: the site only allows that through the tool’s own small server, which is not running here. Use “Load saved pages” below, or turn on “Edit all values by hand”.';
 
-  // Fill every post from the pages read: { baseHtml, euHtml, reportHtml, days }.
+  // Fill every post from the pages read: { baseHtml, moversHtml, euHtml, analysisHtml, reportHtml, days }.
   function applyPages(got, first, stay) {
-    const basePage = Extract.readPage(got.baseHtml);
+    const front = got.baseHtml ? Extract.readPage(got.baseHtml) : null;
+    const movers = got.moversHtml ? Extract.readPage(got.moversHtml) : null;
+    const analysisPage = got.analysisHtml ? Extract.readPage(got.analysisHtml) : null;
+    const basePage = Extract.mergePages(front, movers, analysisPage);
     const euPage = got.euHtml ? Extract.readPage(got.euHtml) : null;
     const days = got.days || 30;
     const built = Extract.build(basePage, euPage, days, got.reportHtml ? Extract.readArcMap(got.reportHtml) : null);
@@ -448,7 +451,9 @@
     filled = built.found;
     // a view that was not supplied is not "missing from the page": say which one to add instead
     const missing = [];
+    if (!basePage.startups.rows.length && !got.moversHtml) missing.push('Top movers');
     if (!got.euHtml) missing.push('the European vendors view (for Europe)');
+    if (!basePage.analysis.length && !got.analysisHtml) missing.push('Latest Moves (for Our analysis and Market brief)');
     if (!got.reportHtml) missing.push('the Analyst View (for the full Maturity arc)');
     posts = built.posts;
     page = { base: basePage, europe: euPage, days, logo: Extract.makeLogoResolver([basePage, euPage]) };
@@ -484,14 +489,16 @@
     btn.disabled = true;
     setStatus('Reading the page…');
     try {
-      // the dashboard first (it also settles which way of reading works), then the European
-      // ranking and the report view, which holds the full maturity map
+      // the dashboard first (it also settles which way of reading works), then the split views
+      // (Top movers, European ranking, Latest Moves/analysis, and the report view for the full maturity map)
       const baseHtml = await fetchPage(base);
-      const [euHtml, reportHtml] = await Promise.all([
-        fetchPage(base + '&region=europe').catch(() => ''),
+      const [moversHtml, euHtml, analysisHtml, reportHtml] = await Promise.all([
+        fetchPage(base + '&page=movers').catch(() => ''),
+        fetchPage(base + '&page=movers&region=europe').catch(() => ''),
+        fetchPage(base + '&section=analysis').catch(() => ''),
         fetchPage(`https://aisocnews.com/?days=${days}&view=report`).catch(() => '')
       ]);
-      applyPages({ baseHtml, euHtml, reportHtml, days }, Extract.pick(url), stay);
+      applyPages({ baseHtml, moversHtml, euHtml, analysisHtml, reportHtml, days }, Extract.pick(url), stay);
     } catch (e) {
       setStatus(e.message === 'UNREACHABLE' ? unreachable(e) : (e.message || String(e)), true);
     } finally {
@@ -543,12 +550,14 @@
       const got = { saved: true };
       for (const file of files) {
         const html = savedHtml(new Uint8Array(await file.arrayBuffer())), what = Extract.describePage(html);
-        if (what.kind === 'dashboard') { got.baseHtml = html; got.days = what.days || 30; }
+        if (what.kind === 'dashboard') { got.baseHtml = html; got.days = what.days || got.days || 30; }
+        else if (what.kind === 'movers') { got.moversHtml = html; got.days = what.days || got.days || 30; }
         else if (what.kind === 'europe') got.euHtml = html;
-        else if (what.kind === 'report') got.reportHtml = html;
+        else if (what.kind === 'analysis') got.analysisHtml = html;
+        else if (what.kind === 'report') { got.reportHtml = html; got.days = what.days || got.days || 30; }
       }
-      if (!got.baseHtml) throw new Error(got.euHtml || got.reportHtml
-        ? 'Also load the main aisocnews.com page (All vendors); the other views only add to it.'
+      if (!got.baseHtml && !got.moversHtml) throw new Error(got.euHtml || got.reportHtml || got.analysisHtml
+        ? 'Also load the main aisocnews.com page (All vendors) or Top movers; the other views only add to it.'
         : 'That file does not contain the aisocnews.com page. Save the page while it is open on aisocnews.com, then load the saved file (.html, .mhtml or .webarchive).');
       applyPages(got, current, true);
     } catch (err) {
