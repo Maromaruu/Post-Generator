@@ -158,7 +158,8 @@
     return flags;
   }
   function arcDots(root) {
-    const base = (root.innerHTML.match(/<path d="M\s*([\d.]+)\s+([\d.]+)\s+A\s*([\d.]+)[^"]*Z"/) || []).slice(1).map(Number);
+    const html = root && root.innerHTML ? root.innerHTML : '';
+    const base = (html.match(/<path d="M\s*([\d.]+)\s+([\d.]+)\s+A\s*([\d.]+)[^"]*Z"/) || []).slice(1).map(Number);
     const arc = base.length === 3 ? { cx: base[0] + base[2], cy: base[1], r: base[2] } : { cx: 450, cy: 460, r: 400 };
     const dots = [];
     root.querySelectorAll('[data-tip], [data-map-point]').forEach((g) => {
@@ -179,7 +180,7 @@
     return { arc: drawn.arc, dots: drawn.dots, flags: readMapFlags(svg) };
   }
   function readMap(doc) {
-    const panel = doc.querySelector('[data-switch-panel="map:0"]') || doc;
+    const panel = doc.querySelector('[data-switch-panel="map:0"]') || doc.body;
     const flags = readMapFlags(panel);
     // read it from its own paragraph: in the flattened panel text the count runs into the legend numbers
     const para = Array.from(panel.querySelectorAll('p')).map(txt).find((t) => /^\d+ of \d+ vendors mapped/.test(t)) || '';
